@@ -268,13 +268,133 @@ test.describe('theme button', () => {
   })
 })
 
+test.describe('following', () => {
+  const FOLLOW_ARTICLES = [
+    article('f1', 'World', 'Ukraine attack damages Crimea bridge'),
+    article('f2', 'World', 'Crimea bridge partly collapses after Ukraine drone attack'),
+    article('f3', 'Tech', 'Apple launches cheaper iPhone model'),
+    article('f4', 'Sport', 'Arsenal beat Chelsea in London derby'),
+  ]
+  const card = (page: Page, title: string) => articles(page).filter({ hasText: title })
+  const followButton = (page: Page, title: string) => card(page, title).getByRole('button')
+  const followingButton = (page: Page) => categoryButton(page, 'Following')
+
+  test('sidebar has a Following entry below the categories, empty at first', async ({ page }) => {
+    await mockNews(page, () => response(FOLLOW_ARTICLES))
+    await page.goto('/')
+    const nav = page.getByRole('navigation', { name: 'Following' })
+    await expect(nav).toBeVisible()
+    await expect(followingButton(page)).toContainText('0')
+
+    const categoriesBox = await page.getByRole('navigation', { name: 'Categories' }).boundingBox()
+    const followingBox = await nav.boundingBox()
+    expect(followingBox!.y).toBeGreaterThan(categoriesBox!.y + categoriesBox!.height)
+
+    await followingButton(page).click()
+    await expect(heading(page)).toHaveText('Following')
+    await expect(articles(page)).toHaveCount(0)
+    await expect(page.getByText('Nothing followed yet')).toBeVisible()
+  })
+
+  test('every card has a follow button that toggles', async ({ page }) => {
+    await mockNews(page, () => response(FOLLOW_ARTICLES))
+    await page.goto('/')
+    await expect(articles(page).getByRole('button', { name: 'Follow this topic' })).toHaveCount(4)
+
+    const button = followButton(page, 'Apple launches')
+    await expect(button).toHaveAttribute('aria-pressed', 'false')
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(button).toHaveAccessibleName('Unfollow this topic')
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('following a story groups it with related stories only', async ({ page }) => {
+    await mockNews(page, () => response(FOLLOW_ARTICLES))
+    await page.goto('/')
+    await followButton(page, 'Ukraine attack damages').click()
+    await expect(followingButton(page)).toContainText('2')
+
+    await followingButton(page).click()
+    await expect(articles(page)).toHaveCount(2)
+    await expect(card(page, 'Ukraine attack damages')).toBeVisible()
+    await expect(card(page, 'partly collapses')).toBeVisible()
+    await expect(card(page, 'Apple launches')).toHaveCount(0)
+    await expect(card(page, 'Arsenal')).toHaveCount(0)
+  })
+
+  test('following stories on different topics groups both', async ({ page }) => {
+    await mockNews(page, () => response(FOLLOW_ARTICLES))
+    await page.goto('/')
+    await followButton(page, 'Ukraine attack damages').click()
+    await followButton(page, 'Arsenal').click()
+    await followingButton(page).click()
+    await expect(articles(page)).toHaveCount(3)
+    await expect(card(page, 'Apple launches')).toHaveCount(0)
+  })
+
+  test('unfollowing removes the story and its related stories', async ({ page }) => {
+    await mockNews(page, () => response(FOLLOW_ARTICLES))
+    await page.goto('/')
+    await followButton(page, 'Ukraine attack damages').click()
+    await followingButton(page).click()
+    await expect(articles(page)).toHaveCount(2)
+
+    await followButton(page, 'Ukraine attack damages').click()
+    await expect(articles(page)).toHaveCount(0)
+    await expect(followingButton(page)).toContainText('0')
+  })
+
+  test('refresh clears Following', async ({ page }) => {
+    await mockNews(page, () => response(FOLLOW_ARTICLES))
+    await page.goto('/')
+    await followButton(page, 'Ukraine attack damages').click()
+    await followingButton(page).click()
+    await expect(articles(page)).toHaveCount(2)
+
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await expect(page.getByRole('button', { name: 'Refresh' })).toBeEnabled()
+    await expect(followingButton(page)).toContainText('0')
+    await expect(articles(page)).toHaveCount(0)
+    await expect(page.getByText('Nothing followed yet')).toBeVisible()
+  })
+
+  test('followed stories are kept per language', async ({ page }) => {
+    await mockNews(page, (params) =>
+      params.get('lang') === 'pt' ? response(PT_ARTICLES, PT_CATEGORIES) : response(FOLLOW_ARTICLES),
+    )
+    await page.goto('/')
+    await followButton(page, 'Ukraine attack damages').click()
+    await expect(followingButton(page)).toContainText('2')
+
+    await page.getByRole('button', { name: 'Pt' }).click()
+    await expect(articles(page)).toHaveCount(2)
+    await expect(followingButton(page)).toContainText('0')
+
+    await page.getByRole('button', { name: 'Eng' }).click()
+    await expect(articles(page)).toHaveCount(4)
+    await expect(followingButton(page)).toContainText('2')
+  })
+
+  test('clicking the follow button does not open the article', async ({ page, context }) => {
+    await mockNews(page, () => response(FOLLOW_ARTICLES))
+    await page.goto('/')
+    let opened = false
+    context.on('page', () => (opened = true))
+    await followButton(page, 'Apple launches').click()
+    await page.waitForTimeout(300)
+    expect(opened).toBe(false)
+  })
+})
+
 test('article cards open the source in a new tab', async ({ page }) => {
   await mockNews(page)
   await page.goto('/')
-  const card = articles(page).filter({ hasText: 'Tech story' })
-  await expect(card).toHaveAttribute('href', 'https://example.com/t1')
-  await expect(card).toHaveAttribute('target', '_blank')
-  await expect(card).toHaveAttribute('rel', /noopener/)
+  const link = articles(page).filter({ hasText: 'Tech story' }).getByRole('link')
+  await expect(link).toHaveAttribute('href', 'https://example.com/t1')
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', /noopener/)
 })
 
 test.describe('mobile layout', () => {
@@ -303,6 +423,11 @@ test.describe('mobile layout', () => {
 
     await page.getByRole('button', { name: 'Refresh' }).click()
     await expect(page.getByRole('button', { name: 'Refresh' })).toBeEnabled()
+
+    await articles(page).first().getByRole('button', { name: 'Follow this topic' }).click()
+    await categoryButton(page, 'Following').click()
+    await expect(heading(page)).toHaveText('Following')
+    await expect(articles(page)).not.toHaveCount(0)
   })
 })
 

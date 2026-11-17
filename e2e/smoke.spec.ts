@@ -10,3 +10,10 @@ test('client app renders', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#root')).not.toBeEmpty()
 })
+
+test('shows the brand name and icon', async ({ page }) => {
+  await page.goto('/')
+  const brand = page.locator('.brand')
+  await expect(brand).toHaveText("Zak's News Hub")
+  await expect(brand.locator('img')).toHaveJSProperty('naturalWidth', 512)
+})

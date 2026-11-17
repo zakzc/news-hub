@@ -1,6 +1,7 @@
 import type { Article } from './api'
 
 export const ALL = 'All'
+export const FOLLOWING = 'Following'
 
 export function filterByCategory(articles: Article[], category: string): Article[] {
   return category === ALL ? articles : articles.filter((a) => a.category === category)

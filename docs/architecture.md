@@ -39,6 +39,7 @@ News sources (RSS/Atom) ──► server: fetch + normalize ──► /api ─�
 - Vite dev server on port 5173.
 - UI follows the Dribbble "InfoStream Dashboard" shot: left category sidebar, article grid, top bar with Eng/Pt language toggle, refresh and theme toggle.
 - Business logic (fetching, filtering) is kept separate from presentational components.
+- **Following** (`client/src/following.ts`): the + button on a card follows that story. The Following view shows followed stories plus related ones, found by TF-IDF cosine similarity of headline and summary words (`RELATED_THRESHOLD`). Runs entirely in the browser, kept in memory per language, and cleared by Refresh.
 
 ## Open decisions
 

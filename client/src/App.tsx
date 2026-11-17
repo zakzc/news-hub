@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { fetchNews, type Language, type NewsResponse } from './api'
-import { ALL, countByCategory, filterByCategory } from './news'
+import { fetchNews, type Article, type Language, type NewsResponse } from './api'
+import { ALL, FOLLOWING, countByCategory, filterByCategory } from './news'
+import { followingArticles } from './following'
 import { Sidebar } from './components/Sidebar'
 import { ArticleCard } from './components/ArticleCard'
 
@@ -17,6 +18,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const [category, setCategory] = useState(ALL)
   const [language, setLanguage] = useState<Language>('en')
+  const [followed, setFollowed] = useState<Article[]>([])
   const latestRequest = useRef(0)
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
@@ -38,6 +40,17 @@ export default function App() {
     } finally {
       if (request === latestRequest.current) setLoading(false)
     }
+  }
+
+  function refresh() {
+    setFollowed([])
+    void load(language, true)
+  }
+
+  function toggleFollow(article: Article) {
+    setFollowed((current) =>
+      current.some((a) => a.id === article.id) ? current.filter((a) => a.id !== article.id) : [...current, article],
+    )
   }
 
   function selectLanguage(lang: Language) {
@@ -72,7 +85,14 @@ export default function App() {
     }
   }
 
-  const articles = filterByCategory(news?.articles ?? [], category)
+  const allArticles = news?.articles ?? []
+  // Followed stories are kept per language, so switching back restores them.
+  const following = followingArticles(
+    followed.filter((a) => a.language === language),
+    allArticles,
+  )
+  const followedIds = new Set(followed.map((a) => a.id))
+  const articles = category === FOLLOWING ? following : filterByCategory(allArticles, category)
   const featured = articles.find((a) => a.image) ?? null
   const rest = articles.filter((a) => a !== featured)
 
@@ -80,7 +100,8 @@ export default function App() {
     <div className="layout">
       <Sidebar
         categories={news?.categories ?? []}
-        counts={countByCategory(news?.articles ?? [])}
+        counts={countByCategory(allArticles)}
+        followingCount={following.length}
         selected={category}
         onSelect={setCategory}
       />
@@ -98,7 +119,7 @@ export default function App() {
                 </button>
               ))}
             </div>
-            <button className="btn" onClick={() => void load(language, true)} disabled={loading}>
+            <button className="btn" onClick={refresh} disabled={loading}>
               {loading ? 'Refreshing…' : 'Refresh'}
             </button>
             <button
@@ -115,12 +136,30 @@ export default function App() {
         {news && news.failedSources.length > 0 && (
           <p className="notice">Some sources are unavailable: {news.failedSources.join(', ')}</p>
         )}
-        {!loading && !error && articles.length === 0 && <p className="notice">No articles in this category.</p>}
+        {!loading && !error && articles.length === 0 && (
+          <p className="notice">
+            {category === FOLLOWING
+              ? 'Nothing followed yet. Click + on a story to follow its topic.'
+              : 'No articles in this category.'}
+          </p>
+        )}
 
-        {featured && <ArticleCard article={featured} featured />}
+        {featured && (
+          <ArticleCard
+            article={featured}
+            featured
+            followed={followedIds.has(featured.id)}
+            onToggleFollow={toggleFollow}
+          />
+        )}
         <div className="grid">
           {rest.map((article) => (
-            <ArticleCard key={article.id} article={article} />
+            <ArticleCard
+              key={article.id}
+              article={article}
+              followed={followedIds.has(article.id)}
+              onToggleFollow={toggleFollow}
+            />
           ))}
         </div>
       </main>

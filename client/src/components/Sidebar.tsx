@@ -1,18 +1,20 @@
-import { ALL } from '../news'
+import { ALL, FOLLOWING } from '../news'
+import newsIcon from '../assets/newsIcon.png'
 
 interface Props {
   categories: string[]
   counts: Record<string, number>
+  followingCount: number
   selected: string
   onSelect: (category: string) => void
 }
 
-export function Sidebar({ categories, counts, selected, onSelect }: Props) {
+export function Sidebar({ categories, counts, followingCount, selected, onSelect }: Props) {
   return (
     <aside className="sidebar">
       <div className="brand">
-        <span className="brand-mark">N</span>
-        News Hub
+        <img className="brand-icon" src={newsIcon} alt="" />
+        Zak's News Hub
       </div>
       <nav aria-label="Categories">
         <p className="nav-label">Categories</p>
@@ -27,6 +29,17 @@ export function Sidebar({ categories, counts, selected, onSelect }: Props) {
             <span className="nav-count">{counts[category] ?? 0}</span>
           </button>
         ))}
+      </nav>
+      <nav aria-label="Following" className="nav-section">
+        <p className="nav-label">Your topics</p>
+        <button
+          className="nav-item"
+          aria-current={selected === FOLLOWING ? 'page' : undefined}
+          onClick={() => onSelect(FOLLOWING)}
+        >
+          <span>{FOLLOWING}</span>
+          <span className="nav-count">{followingCount}</span>
+        </button>
       </nav>
     </aside>
   )
