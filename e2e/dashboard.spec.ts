@@ -388,6 +388,158 @@ test.describe('following', () => {
   })
 })
 
+test.describe('monitor', () => {
+  const MONITOR_ARTICLES = [
+    { ...article('m1', 'World', 'Ukraine strikes Crimea bridge'), summary: 'Drone attack on the Kerch crossing' },
+    { ...article('m2', 'Tech', 'Nvidia shares fall after CEO news'), summary: 'Chipmaker stock drops' },
+    { ...article('m3', 'Sport', 'Brasília hosts the national final'), summary: 'Football in the capital' },
+    { ...article('m4', 'World', 'Talks on Ukraine ceasefire resume'), summary: 'Diplomats meet in Geneva' },
+  ]
+  const monitorButton = (page: Page) => categoryButton(page, 'Monitor')
+  const searchInput = (page: Page) => page.getByRole('searchbox', { name: 'Search the news' })
+  const submit = (page: Page) => page.getByRole('button', { name: 'Submit' })
+
+  async function openMonitor(page: Page, articles = MONITOR_ARTICLES) {
+    const requests = await mockNews(page, (params) =>
+      params.get('lang') === 'pt' ? response(PT_ARTICLES, PT_CATEGORIES) : response(articles),
+    )
+    await page.goto('/')
+    await expect(page.getByTestId('article')).toHaveCount(articles.length)
+    await monitorButton(page).click()
+    return requests
+  }
+
+  test('sidebar has Monitor below Following', async ({ page }) => {
+    await mockNews(page, () => response(MONITOR_ARTICLES))
+    await page.goto('/')
+    const following = await categoryButton(page, 'Following').boundingBox()
+    const monitor = await monitorButton(page).boundingBox()
+    expect(monitor!.y).toBeGreaterThan(following!.y)
+  })
+
+  test('clicking Monitor shows a search field and submit button and no articles yet', async ({ page }) => {
+    await openMonitor(page)
+    await expect(heading(page)).toHaveText('Monitor')
+    await expect(monitorButton(page)).toHaveAttribute('aria-current', 'page')
+    await expect(searchInput(page)).toBeVisible()
+    await expect(submit(page)).toBeVisible()
+    await expect(articles(page)).toHaveCount(0)
+    await expect(page.getByText('Enter at least 4 characters.')).toBeVisible()
+  })
+
+  test('the search field is only on the Monitor page', async ({ page }) => {
+    await openMonitor(page)
+    await categoryButton(page, 'All').click()
+    await expect(searchInput(page)).toHaveCount(0)
+  })
+
+  for (const short of ['', 'a', 'ab', 'abc', '   abc   ', '      ']) {
+    test(`rejects a search of ${JSON.stringify(short)} (3 characters or fewer)`, async ({ page }) => {
+      await openMonitor(page)
+      await searchInput(page).fill(short)
+      await expect(submit(page)).toBeDisabled()
+      await searchInput(page).press('Enter')
+      await expect(page.getByRole('status')).toHaveCount(0)
+      await expect(articles(page)).toHaveCount(0)
+    })
+  }
+
+  test('enables submit at 4 characters', async ({ page }) => {
+    await openMonitor(page)
+    await searchInput(page).fill('abc')
+    await expect(submit(page)).toBeDisabled()
+    await searchInput(page).press('End')
+    await searchInput(page).pressSequentially('d')
+    await expect(submit(page)).toBeEnabled()
+  })
+
+  test('submit shows every story matching the text', async ({ page }) => {
+    await openMonitor(page)
+    await searchInput(page).fill('Ukraine')
+    await submit(page).click()
+    await expect(articles(page)).toHaveCount(2)
+    await expect(articles(page).filter({ hasText: 'Crimea bridge' })).toBeVisible()
+    await expect(articles(page).filter({ hasText: 'ceasefire' })).toBeVisible()
+    await expect(page.getByRole('status')).toHaveText('2 stories match “Ukraine”')
+    await expect(monitorButton(page)).toContainText('2')
+  })
+
+  test('pressing Enter submits too', async ({ page }) => {
+    await openMonitor(page)
+    await searchInput(page).fill('Nvidia')
+    await searchInput(page).press('Enter')
+    await expect(articles(page)).toHaveCount(1)
+    await expect(page.getByRole('status')).toHaveText('1 story matches “Nvidia”')
+  })
+
+  test('matches summaries, ignores case and accents', async ({ page }) => {
+    await openMonitor(page)
+    await searchInput(page).fill('KERCH')
+    await submit(page).click()
+    await expect(articles(page)).toHaveCount(1)
+    await expect(articles(page)).toContainText('Crimea bridge')
+
+    await searchInput(page).fill('brasilia')
+    await submit(page).click()
+    await expect(articles(page)).toHaveCount(1)
+    await expect(articles(page)).toContainText('Brasília')
+  })
+
+  test('requires every word of a multi-word search', async ({ page }) => {
+    await openMonitor(page)
+    await searchInput(page).fill('Ukraine ceasefire')
+    await submit(page).click()
+    await expect(articles(page)).toHaveCount(1)
+    await expect(articles(page)).toContainText('ceasefire')
+  })
+
+  test('matches whole words from their start, not text inside other words', async ({ page }) => {
+    await openMonitor(page)
+    await searchInput(page).fill('raine')
+    await submit(page).click()
+    await expect(articles(page)).toHaveCount(0)
+    await expect(page.getByText('No news matches this search yet')).toBeVisible()
+  })
+
+  test('a new search replaces the previous results', async ({ page }) => {
+    await openMonitor(page)
+    await searchInput(page).fill('Ukraine')
+    await submit(page).click()
+    await expect(articles(page)).toHaveCount(2)
+    await searchInput(page).fill('Nvidia')
+    await submit(page).click()
+    await expect(articles(page)).toHaveCount(1)
+    await expect(articles(page)).toContainText('Nvidia')
+  })
+
+  test('keeps the search when leaving and coming back', async ({ page }) => {
+    await openMonitor(page)
+    await searchInput(page).fill('Ukraine')
+    await submit(page).click()
+    await categoryButton(page, 'Tech').click()
+    await monitorButton(page).click()
+    await expect(searchInput(page)).toHaveValue('Ukraine')
+    await expect(articles(page)).toHaveCount(2)
+  })
+
+  test('refresh re-runs the search on the fresh news', async ({ page }) => {
+    await mockNews(page, (params) =>
+      params.get('refresh') === '1'
+        ? response([...MONITOR_ARTICLES, article('m5', 'World', 'Ukraine wins Eurovision bid')])
+        : response(MONITOR_ARTICLES),
+    )
+    await page.goto('/')
+    await monitorButton(page).click()
+    await searchInput(page).fill('Ukraine')
+    await submit(page).click()
+    await expect(articles(page)).toHaveCount(2)
+
+    await page.getByRole('button', { name: 'Refresh' }).click()
+    await expect(articles(page)).toHaveCount(3)
+    await expect(page.getByRole('status')).toHaveText('3 stories match “Ukraine”')
+  })
+})
+
 test('article cards open the source in a new tab', async ({ page }) => {
   await mockNews(page)
   await page.goto('/')

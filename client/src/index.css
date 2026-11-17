@@ -155,6 +155,43 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 .btn-icon { width: 40px; padding: 9px 0; }
 
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:disabled { cursor: not-allowed; }
+
+.monitor-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.monitor-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.monitor-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.monitor-hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.monitor-summary { margin: 0 0 16px; }
+
 .segmented {
   display: flex;
   padding: 3px;
