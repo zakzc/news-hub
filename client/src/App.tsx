@@ -1,16 +1,23 @@
-import { useEffect, useState } from 'react'
-import { fetchNews, type NewsResponse } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { fetchNews, type Language, type NewsResponse } from './api'
 import { ALL, countByCategory, filterByCategory } from './news'
 import { Sidebar } from './components/Sidebar'
 import { ArticleCard } from './components/ArticleCard'
 
 type Theme = 'light' | 'dark'
 
+const LANGUAGES: { value: Language; label: string }[] = [
+  { value: 'en', label: 'Eng' },
+  { value: 'pt', label: 'Pt' },
+]
+
 export default function App() {
   const [news, setNews] = useState<NewsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [category, setCategory] = useState(ALL)
+  const [language, setLanguage] = useState<Language>('en')
+  const latestRequest = useRef(0)
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
   )
@@ -19,24 +26,36 @@ export default function App() {
     new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
   )
 
-  async function refresh() {
+  async function load(lang: Language, refresh: boolean) {
+    const request = ++latestRequest.current
     setLoading(true)
     setError(null)
     try {
-      setNews(await fetchNews(true))
+      const data = await fetchNews(lang, refresh)
+      if (request === latestRequest.current) setNews(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load news')
+      if (request === latestRequest.current) setError(err instanceof Error ? err.message : 'Failed to load news')
     } finally {
-      setLoading(false)
+      if (request === latestRequest.current) setLoading(false)
     }
+  }
+
+  function selectLanguage(lang: Language) {
+    if (lang === language) return
+    setLanguage(lang)
+    setCategory(ALL)
+    setNews(null)
+    void load(lang, false)
   }
 
   useEffect(() => {
     let ignore = false
-    fetchNews()
-      .then((data) => !ignore && setNews(data))
-      .catch((err: unknown) => !ignore && setError(err instanceof Error ? err.message : 'Failed to load news'))
-      .finally(() => !ignore && setLoading(false))
+    // A later load (language switch or refresh) supersedes this initial one.
+    const isStale = () => ignore || latestRequest.current !== 0
+    fetchNews('en')
+      .then((data) => !isStale() && setNews(data))
+      .catch((err: unknown) => !isStale() && setError(err instanceof Error ? err.message : 'Failed to load news'))
+      .finally(() => !isStale() && setLoading(false))
     return () => {
       ignore = true
     }
@@ -72,7 +91,14 @@ export default function App() {
             <p className="subtitle">{today}</p>
           </div>
           <div className="actions">
-            <button className="btn" onClick={() => void refresh()} disabled={loading}>
+            <div className="segmented" role="group" aria-label="News language">
+              {LANGUAGES.map(({ value, label }) => (
+                <button key={value} aria-pressed={value === language} onClick={() => selectLanguage(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button className="btn" onClick={() => void load(language, true)} disabled={loading}>
               {loading ? 'Refreshing…' : 'Refresh'}
             </button>
             <button

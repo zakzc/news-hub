@@ -30,7 +30,7 @@ Tests (Playwright, from the root, in `e2e/`; starts server and client automatica
 
 Two independent npm packages (`client/`, `server/`), each with its own `node_modules` and lockfile; the root `package.json` only holds orchestration scripts. Install dependencies inside the package that needs them.
 
-- **server/** — Express + TypeScript (ESM, `NodeNext` module resolution, so relative imports need `.js` extensions). Fetching happens server-side because news sites block cross-origin browser requests. Sources are fetched as RSS/Atom feeds via `rss-parser`; fall back to HTML scraping only for sources without a feed. `GET /api/news` returns all normalized articles (cached 10 min; `?refresh=1` re-fetches). Curated feeds are in `server/src/sources.ts`.
+- **server/** — Express + TypeScript (ESM, `NodeNext` module resolution, so relative imports need `.js` extensions). Fetching happens server-side because news sites block cross-origin browser requests. Sources are fetched as RSS/Atom feeds via `rss-parser`; fall back to HTML scraping only for sources without a feed. `GET /api/news?lang=en|pt` returns normalized articles for one language (cached 10 min; `?refresh=1` re-fetches). Curated feeds are in `server/src/sources.ts`.
 - **client/** — Vite + React 19 + TypeScript. The Vite dev server proxies `/api/*` to `http://localhost:4000` (`client/vite.config.ts`), so client code should call relative `/api/...` URLs, never the server's absolute origin.
 
 # Project context
@@ -63,12 +63,6 @@ This is a React + Typescript + GraphQL application.
 - Prefer simple components and local state.
 - Avoid unnecessary effects, memoization, and state.
 - Keep business logic separate from UI.
-
-### GraphQL
-
-- Reuse existing schema types, fragments, queries, and generated types.
-- Keep client/server types aligned.
-- Validate changes against the schema when relevant.
 
 ### Tests
 - Always create relevant tests in Playwright. 
