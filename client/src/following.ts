@@ -3,7 +3,7 @@ import type { Article } from './api'
 // Minimum cosine similarity for an article to count as the same topic as a followed one.
 export const RELATED_THRESHOLD = 0.2
 
-const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+export const normalize = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 const STOPWORDS = new Set(
   normalize(

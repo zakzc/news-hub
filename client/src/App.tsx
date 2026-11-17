@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchNews, type Article, type Language, type NewsResponse } from './api'
-import { ALL, FOLLOWING, countByCategory, filterByCategory } from './news'
+import { ALL, FOLLOWING, MONITOR, countByCategory, filterByCategory } from './news'
 import { followingArticles } from './following'
+import { searchArticles } from './search'
 import { Sidebar } from './components/Sidebar'
 import { ArticleCard } from './components/ArticleCard'
+import { MonitorSearch } from './components/MonitorSearch'
 
 type Theme = 'light' | 'dark'
 
@@ -19,6 +21,7 @@ export default function App() {
   const [category, setCategory] = useState(ALL)
   const [language, setLanguage] = useState<Language>('en')
   const [followed, setFollowed] = useState<Article[]>([])
+  const [monitorQuery, setMonitorQuery] = useState<string | null>(null)
   const latestRequest = useRef(0)
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
@@ -92,7 +95,13 @@ export default function App() {
     allArticles,
   )
   const followedIds = new Set(followed.map((a) => a.id))
-  const articles = category === FOLLOWING ? following : filterByCategory(allArticles, category)
+  const monitorResults = monitorQuery ? searchArticles(monitorQuery, allArticles) : []
+  const articles =
+    category === FOLLOWING
+      ? following
+      : category === MONITOR
+        ? monitorResults
+        : filterByCategory(allArticles, category)
   const featured = articles.find((a) => a.image) ?? null
   const rest = articles.filter((a) => a !== featured)
 
@@ -102,6 +111,7 @@ export default function App() {
         categories={news?.categories ?? []}
         counts={countByCategory(allArticles)}
         followingCount={following.length}
+        monitorCount={monitorQuery ? monitorResults.length : null}
         selected={category}
         onSelect={setCategory}
       />
@@ -136,11 +146,25 @@ export default function App() {
         {news && news.failedSources.length > 0 && (
           <p className="notice">Some sources are unavailable: {news.failedSources.join(', ')}</p>
         )}
-        {!loading && !error && articles.length === 0 && (
+        {category === MONITOR && (
+          <>
+            <MonitorSearch initialQuery={monitorQuery ?? ''} onSubmit={setMonitorQuery} />
+            {monitorQuery && news && (
+              <p className="subtitle monitor-summary" role="status">
+                {monitorResults.length} {monitorResults.length === 1 ? 'story matches' : 'stories match'} “
+                {monitorQuery}”
+              </p>
+            )}
+          </>
+        )}
+
+        {!loading && !error && articles.length === 0 && (category !== MONITOR || monitorQuery) && (
           <p className="notice">
             {category === FOLLOWING
               ? 'Nothing followed yet. Click + on a story to follow its topic.'
-              : 'No articles in this category.'}
+              : category === MONITOR
+                ? 'No news matches this search yet. Refresh later to check again.'
+                : 'No articles in this category.'}
           </p>
         )}
 
