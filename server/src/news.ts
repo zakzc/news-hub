@@ -1,6 +1,6 @@
 import Parser from "rss-parser";
 import { SOURCES, type Source } from "./sources.js";
-import type { Article, NewsResponse } from "./types.js";
+import type { Article, NewsLanguage, NewsResponse } from "./types.js";
 
 type Media = { $?: { url?: string; width?: string } };
 type CustomItem = {
@@ -22,8 +22,8 @@ const parser = new Parser<Record<string, unknown>, CustomItem>({
 });
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-let cache: { data: NewsResponse; at: number } | null = null;
-let inFlight: Promise<NewsResponse> | null = null;
+const cache = new Map<NewsLanguage, { data: NewsResponse; at: number }>();
+const inFlight = new Map<NewsLanguage, Promise<NewsResponse>>();
 
 function isHttpUrl(value: unknown): value is string {
   if (typeof value !== "string") return false;
@@ -86,13 +86,14 @@ async function fetchSource(source: Source): Promise<Article[]> {
   return (feed.items ?? []).map((item) => toArticle(item, source)).filter((a): a is Article => a !== null);
 }
 
-async function fetchAll(): Promise<NewsResponse> {
-  const results = await Promise.allSettled(SOURCES.map(fetchSource));
+async function fetchAll(language: NewsLanguage): Promise<NewsResponse> {
+  const sources = SOURCES.filter((source) => source.language === language);
+  const results = await Promise.allSettled(sources.map(fetchSource));
 
   const failedSources: string[] = [];
   const byLink = new Map<string, Article>();
   results.forEach((result, i) => {
-    const source = SOURCES[i];
+    const source = sources[i];
     if (result.status === "rejected") {
       console.warn(`Feed failed: ${source.name} (${source.category}) ${source.url}:`, result.reason);
       failedSources.push(`${source.name} (${source.category})`);
@@ -108,22 +109,28 @@ async function fetchAll(): Promise<NewsResponse> {
   );
 
   return {
-    categories: [...new Set(SOURCES.map((s) => s.category))],
+    categories: [...new Set(sources.map((s) => s.category))],
     articles,
     fetchedAt: new Date().toISOString(),
     failedSources,
   };
 }
 
-export async function getNews(forceRefresh: boolean): Promise<NewsResponse> {
-  if (!forceRefresh && cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.data;
-  inFlight ??= fetchAll()
-    .then((data) => {
-      cache = { data, at: Date.now() };
-      return data;
-    })
-    .finally(() => {
-      inFlight = null;
-    });
-  return inFlight;
+export async function getNews(forceRefresh: boolean, language: NewsLanguage): Promise<NewsResponse> {
+  const cached = cache.get(language);
+  if (!forceRefresh && cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.data;
+
+  let pending = inFlight.get(language);
+  if (!pending) {
+    pending = fetchAll(language)
+      .then((data) => {
+        if (data.articles.length > 0) cache.set(language, { data, at: Date.now() });
+        return data;
+      })
+      .finally(() => {
+        inFlight.delete(language);
+      });
+    inFlight.set(language, pending);
+  }
+  return pending;
 }

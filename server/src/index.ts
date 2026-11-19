@@ -3,6 +3,7 @@ import cors from "cors";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { getNews } from "./news.js";
+import { isNewsLanguage } from "./types.js";
 
 const app = express();
 app.use(cors());
@@ -12,8 +13,14 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.get("/api/news", async (req, res) => {
+  const requestedLanguage = req.query.language;
+  if (requestedLanguage !== undefined && !isNewsLanguage(requestedLanguage)) {
+    res.status(400).json({ error: "Unsupported news language" });
+    return;
+  }
+
   try {
-    res.json(await getNews(req.query.refresh === "1"));
+    res.json(await getNews(req.query.refresh === "1", requestedLanguage ?? "en"));
   } catch (err) {
     console.error("Failed to load news:", err);
     res.status(502).json({ error: "Failed to load news" });

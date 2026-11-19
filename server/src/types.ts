@@ -9,6 +9,14 @@ export interface Article {
   image: string | null;
 }
 
+const LANGUAGES = ["en", "pt-BR"] as const;
+
+export type NewsLanguage = (typeof LANGUAGES)[number];
+
+export function isNewsLanguage(value: unknown): value is NewsLanguage {
+  return LANGUAGES.some((language) => language === value);
+}
+
 export interface NewsResponse {
   categories: string[];
   articles: Article[];

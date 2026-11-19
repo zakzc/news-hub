@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react'
-import { fetchNews, type NewsResponse } from './api'
+import { fetchNews, type NewsLanguage, type NewsResponse } from './api'
 import { ALL, countByCategory, filterByCategory } from './news'
 import { Sidebar } from './components/Sidebar'
 import { ArticleCard } from './components/ArticleCard'
 
 type Theme = 'light' | 'dark'
 
+function getInitialLanguage(): NewsLanguage {
+  try {
+    return localStorage.getItem('news-language') === 'pt-BR' ? 'pt-BR' : 'en'
+  } catch {
+    return 'en'
+  }
+}
+
 export default function App() {
   const [news, setNews] = useState<NewsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [category, setCategory] = useState(ALL)
+  const [language, setLanguage] = useState<NewsLanguage>(getInitialLanguage)
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
   )
@@ -23,7 +32,7 @@ export default function App() {
     setLoading(true)
     setError(null)
     try {
-      setNews(await fetchNews(true))
+      setNews(await fetchNews(language, true))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load news')
     } finally {
@@ -33,14 +42,27 @@ export default function App() {
 
   useEffect(() => {
     let ignore = false
-    fetchNews()
+    setNews(null)
+    setLoading(true)
+    setError(null)
+    fetchNews(language)
       .then((data) => !ignore && setNews(data))
       .catch((err: unknown) => !ignore && setError(err instanceof Error ? err.message : 'Failed to load news'))
       .finally(() => !ignore && setLoading(false))
     return () => {
       ignore = true
     }
-  }, [])
+  }, [language])
+
+  function selectLanguage(next: NewsLanguage) {
+    setLanguage(next)
+    setCategory(ALL)
+    try {
+      localStorage.setItem('news-language', next)
+    } catch {
+      // Language still applies for this session when storage is unavailable.
+    }
+  }
 
   function toggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark'
@@ -72,6 +94,26 @@ export default function App() {
             <p className="subtitle">{today}</p>
           </div>
           <div className="actions">
+            <div className="language-switcher" role="group" aria-label="News source language">
+              <button
+                className="language-btn"
+                aria-pressed={language === 'en'}
+                aria-label="English news sources"
+                disabled={loading}
+                onClick={() => selectLanguage('en')}
+              >
+                ENG
+              </button>
+              <button
+                className="language-btn"
+                aria-pressed={language === 'pt-BR'}
+                aria-label="Brazilian Portuguese news sources"
+                disabled={loading}
+                onClick={() => selectLanguage('pt-BR')}
+              >
+                PT-BR
+              </button>
+            </div>
             <button className="btn" onClick={() => void refresh()} disabled={loading}>
               {loading ? 'Refreshing…' : 'Refresh'}
             </button>
