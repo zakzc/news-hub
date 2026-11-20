@@ -13,7 +13,7 @@ app.get("/api/health", (_req, res) => {
 
 app.get("/api/news", async (req, res) => {
   try {
-    res.json(await getNews(req.query.refresh === "1"));
+    res.json(await getNews(req.query.lang === "pt" ? "pt" : "en", req.query.refresh === "1"));
   } catch (err) {
     console.error("Failed to load news:", err);
     res.status(502).json({ error: "Failed to load news" });
