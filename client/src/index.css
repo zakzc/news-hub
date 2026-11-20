@@ -59,14 +59,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: 0 8px 24px;
 }
 
-.brand-mark {
-  display: grid;
-  place-items: center;
+.brand-icon {
   width: 32px;
   height: 32px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
 }
 
 .nav-label {
@@ -99,6 +94,37 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .nav-count { color: var(--muted); font-size: 13px; }
 
+.nav-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.follow-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(6px);
+  font-size: 18px;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+
+.follow-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.follow-btn[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 .main {
   padding: 24px 32px 48px;
   min-width: 0;
@@ -128,6 +154,43 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn:hover:not(:disabled) { border-color: var(--accent); }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 .btn-icon { width: 40px; padding: 9px 0; }
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:disabled { cursor: not-allowed; }
+
+.monitor-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.monitor-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.monitor-input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.monitor-hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.monitor-summary { margin: 0 0 16px; }
 
 .segmented {
   display: flex;
@@ -168,15 +231,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 .card {
-  display: flex;
-  flex-direction: column;
+  position: relative;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.card-link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   color: inherit;
   text-decoration: none;
-  transition: transform 0.15s, box-shadow 0.15s;
 }
 
 .card:hover {
@@ -192,6 +260,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 .card-body { padding: 16px; }
+
+/* Keep the meta line clear of the follow button on cards without an image. */
+.card-link > .card-body:first-child .card-meta { padding-right: 40px; }
 
 .card-meta {
   display: flex;
@@ -227,10 +298,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow: hidden;
 }
 
-.card-featured {
+.card-featured { margin-bottom: 20px; }
+
+.card-featured .card-link {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
-  margin-bottom: 20px;
 }
 
 .card-featured .card-image { height: 100%; aspect-ratio: auto; min-height: 280px; }
@@ -245,6 +317,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .nav-label { display: none; }
   .nav-item { width: auto; gap: 8px; }
   .main { padding: 16px; }
-  .card-featured { grid-template-columns: 1fr; }
+  .card-featured .card-link { grid-template-columns: 1fr; }
   .card-featured .card-image { min-height: 0; aspect-ratio: 16 / 9; }
 }
