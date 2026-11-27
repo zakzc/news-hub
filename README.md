@@ -59,7 +59,18 @@ npm start
 
 Then open **http://localhost:4000**. This builds the client and server, then the server serves both the app and the API. Set the `PORT` environment variable to use a different port.
 
-### 4. Test
+### 4. Desktop app (optional)
+
+The same dashboard also runs as a macOS desktop app built with [Tauri](https://tauri.app/). The desktop app fetches the feeds itself, so it doesn't need the server. It needs [Rust](https://rustup.rs/) and the Xcode Command Line Tools.
+
+```bash
+npm run app:dev     # open the desktop app in development (don't run together with `npm run dev`)
+npm run app:build   # build News Hub.app and a .dmg in src-tauri/target/release/bundle/
+```
+
+When you add a source to `server/src/sources.ts`, also add its site to `src-tauri/capabilities/default.json`, otherwise the desktop app can't load it.
+
+### 5. Test
 
 Tests use [Playwright](https://playwright.dev/). Install its browser once:
 
@@ -112,6 +123,7 @@ News sites (RSS/Atom) ──► server: fetch, clean up, cache ──► /api/ne
 
 - **The server fetches the news.** Browsers aren't allowed to load other sites' feeds directly. Feeds are read with `rss-parser`, and each item is checked and turned into one standard article shape. If a feed is down, the page names it and still shows everything else.
 - **One API endpoint:** `GET /api/news?lang=en|pt` returns that language's articles and categories. Add `&refresh=1` to skip the 10-minute cache.
+- **The desktop app skips the server.** Inside Tauri, the app downloads and reads the feeds itself (Tauri's HTTP plugin isn't limited by browser cross-origin rules). Both versions share the same cleanup rules in `server/src/aggregate.ts`.
 - **Following and Monitor run in the browser.** Following compares the significant words in headlines and summaries to find related stories. Monitor matches every word of the search, ignoring case and accents.
 
 More detail is in [`docs/architecture.md`](docs/architecture.md).
@@ -123,12 +135,15 @@ news-hub/
 ├── client/            React app (Vite)
 │   └── src/
 │       ├── components/    Sidebar, ArticleCard, MonitorSearch
+│       ├── feeds.ts       desktop-only feed fetching and parsing
 │       ├── following.ts   related-story matching
 │       └── search.ts      Monitor search
 ├── server/            Express API
 │   └── src/
 │       ├── sources.ts     curated feed list ← edit this to curate
-│       └── news.ts        fetching, cleaning, caching
+│       ├── aggregate.ts   cleaning, de-duplication, caching (shared with the desktop app)
+│       └── news.ts        server-side feed fetching
+├── src-tauri/         Tauri desktop app (Rust)
 ├── e2e/               Playwright tests
 └── docs/              architecture notes
 ```

@@ -30,5 +30,5 @@ M2 — Client feed pipeline
 
 M3 — Build and docs
 
-* [ ] `npm run app:build` produces `.app` and `.dmg`; built app loads news offline-from-server
-* [ ] `docs/architecture.md`, `CLAUDE.md`, `README.md` updated (desktop build, `aggregate.ts`, commands, CORS note applies to browser only)
+* [~] `npm run app:build` produces `.app` and `.dmg`; built app loads news offline-from-server (both built: 16 MB `.app`, 5.5 MB `.dmg`, unsigned; launching the built app and checking news not done)
+* [x] `docs/architecture.md`, `CLAUDE.md`, `README.md` updated (desktop build, `aggregate.ts`, commands, CORS note applies to browser only)
