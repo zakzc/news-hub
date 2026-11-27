@@ -7,10 +7,14 @@
     "dev:client": "npm --prefix client run dev",
     "test": "playwright test",
     "build": "npm --prefix client run build && npm --prefix server run build",
-    "start": "npm run build && npm --prefix server start"
+    "start": "npm run build && npm --prefix server start",
+    "tauri": "tauri",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@tauri-apps/cli": "^2.12.6",
     "concurrently": "^10.0.7"
   }
 }

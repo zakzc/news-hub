@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core'
 import type { Language, NewsResponse } from '../../server/src/types.ts'
 
 export type { Article, Language, NewsResponse } from '../../server/src/types.ts'
@@ -9,6 +10,10 @@ function isNewsResponse(value: unknown): value is NewsResponse {
 }
 
 export async function fetchNews(language: Language, refresh = false): Promise<NewsResponse> {
+  if (isTauri()) {
+    const { getNews } = await import('./feeds.ts')
+    return getNews(language, refresh)
+  }
   const params = new URLSearchParams({ lang: language })
   if (refresh) params.set('refresh', '1')
   const res = await fetch(`/api/news?${params}`)

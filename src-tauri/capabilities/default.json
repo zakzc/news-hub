@@ -1,0 +1,73 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "enables the default permissions",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://feeds.bbci.co.uk/*"
+        },
+        {
+          "url": "https://www.theguardian.com/*"
+        },
+        {
+          "url": "https://www.aljazeera.com/*"
+        },
+        {
+          "url": "https://feeds.npr.org/*"
+        },
+        {
+          "url": "https://rss.dw.com/*"
+        },
+        {
+          "url": "https://feeds.arstechnica.com/*"
+        },
+        {
+          "url": "https://www.theverge.com/*"
+        },
+        {
+          "url": "https://www.wired.com/*"
+        },
+        {
+          "url": "https://variety.com/*"
+        },
+        {
+          "url": "https://deadline.com/*"
+        },
+        {
+          "url": "https://g1.globo.com/*"
+        },
+        {
+          "url": "https://agenciabrasil.ebc.com.br/*"
+        },
+        {
+          "url": "https://tecnoblog.net/*"
+        },
+        {
+          "url": "https://olhardigital.com.br/*"
+        },
+        {
+          "url": "https://ge.globo.com/*"
+        },
+        {
+          "url": "https://cinepop.com.br/*"
+        },
+        {
+          "url": "https://observatoriodocinema.com.br/*"
+        },
+        {
+          "url": "https://canaltech.com.br/*"
+        },
+        {
+          "url": "https://www.cartacapital.com.br/*"
+        }
+      ]
+    }
+  ]
+}
