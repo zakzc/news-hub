@@ -346,7 +346,7 @@ test.describe('following', () => {
     await expect(followingButton(page)).toContainText('0')
   })
 
-  test('refresh clears Following', async ({ page }) => {
+  test('refresh keeps Following', async ({ page }) => {
     await mockNews(page, () => response(FOLLOW_ARTICLES))
     await page.goto('/')
     await followButton(page, 'Ukraine attack damages').click()
@@ -355,9 +355,8 @@ test.describe('following', () => {
 
     await page.getByRole('button', { name: 'Refresh' }).click()
     await expect(page.getByRole('button', { name: 'Refresh' })).toBeEnabled()
-    await expect(followingButton(page)).toContainText('0')
-    await expect(articles(page)).toHaveCount(0)
-    await expect(page.getByText('Nothing followed yet')).toBeVisible()
+    await expect(followingButton(page)).toContainText('2')
+    await expect(articles(page)).toHaveCount(2)
   })
 
   test('followed stories are kept per language', async ({ page }) => {

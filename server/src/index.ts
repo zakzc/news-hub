@@ -1,11 +1,9 @@
 import express from "express";
-import cors from "cors";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { getNews } from "./news.js";
 
 const app = express();
-app.use(cors());
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true });

@@ -46,7 +46,6 @@ export default function App() {
   }
 
   function refresh() {
-    setFollowed([])
     void load(language, true)
   }
 

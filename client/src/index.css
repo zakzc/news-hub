@@ -13,14 +13,14 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: #0f1115;
-  --surface: #181b21;
-  --surface-2: #22262e;
-  --text: #eceef2;
-  --muted: #9aa1ad;
-  --border: #2a2f38;
-  --accent: #6b95ff;
-  --accent-soft: #1f2a44;
+  --bg: #14101f;
+  --surface: #1d1830;
+  --surface-2: #272041;
+  --text: #f1ecf7;
+  --muted: #a99fc0;
+  --border: #35294f;
+  --accent: #ff8fa3;
+  --accent-soft: #3a2340;
   --danger: #ff6b6b;
   color-scheme: dark;
 }
