@@ -11,7 +11,8 @@ Built with **React + TypeScript** (Vite) on the front end and **Node + Express +
 - **English / Portuguese.** The **Eng | Pt** switch in the top bar swaps between English-language sources and Brazilian sources.
 - **Refresh.** The **Refresh** button fetches the latest news from every source.
 - **Light and dark mode.** The first visit follows your system setting. The ☾ / ☀ button switches theme and remembers your choice.
-- **Following.** Click **+** on any story to follow it. **Following** in the sidebar groups that story with related coverage from other outlets. Refresh clears it.
+- **Following.** Click **+** on any story to follow it. **Following** in the sidebar groups that story with related coverage from other outlets. It stays through Refresh, but not a reload or app restart.
+- **Remove for today.** Click **−** on any story to hide it until midnight, even after a reload or app restart. **Removed** in the sidebar lists today's removals, each with **Add back**.
 - **Monitor.** Search the news for a subject, such as "Ukraine" or "Copa". Searches need at least 4 characters. The search stays in place and re-runs every time you refresh.
 - **Sport filter.** Rugby and American football are left out of Sport. The list of excluded topics can be edited.
 - **Works on mobile.** The layout adapts to phone screens.
@@ -96,6 +97,8 @@ Playwright starts the server and client by itself. The dashboard tests use mocke
 | Get the latest news | Click **Refresh**. News is otherwise cached for 10 minutes. |
 | Change theme | Click ☾ / ☀ in the top bar. |
 | Follow a story | Click **+** in the card's top-right corner (it turns into ✓), then open **Following**. Click ✓ to unfollow. |
+| Hide a story for today | Click **−** in the card's top-right corner. Removing a followed story also unfollows it. |
+| Bring a removed story back | Open **Removed** and click **Add back**. The card returns if the story is still in the news. |
 | Monitor a subject | Open **Monitor**, type at least 4 characters and press **Submit** or Enter. |
 | Read a story | Click the card. The original article opens in a new tab. |
 
@@ -124,6 +127,7 @@ News sites (RSS/Atom) ──► server: fetch, clean up, cache ──► /api/ne
 - **The server fetches the news.** Browsers aren't allowed to load other sites' feeds directly. Feeds are read with `rss-parser`, and each item is checked and turned into one standard article shape. If a feed is down, the page names it and still shows everything else.
 - **One API endpoint:** `GET /api/news?lang=en|pt` returns that language's articles and categories. Add `&refresh=1` to skip the 10-minute cache.
 - **The desktop app skips the server.** Inside Tauri, the app downloads and reads the feeds itself (Tauri's HTTP plugin isn't limited by browser cross-origin rules). Both versions share the same cleanup rules in `server/src/aggregate.ts`.
+- **Removals stay on your device.** Today's removed stories are saved in `localStorage`, per browser or app; nothing is sent to the server.
 - **Following and Monitor run in the browser.** Following compares the significant words in headlines and summaries to find related stories. Monitor matches every word of the search, ignoring case and accents.
 
 More detail is in [`docs/architecture.md`](docs/architecture.md).
@@ -134,9 +138,10 @@ More detail is in [`docs/architecture.md`](docs/architecture.md).
 news-hub/
 ├── client/            React app (Vite)
 │   └── src/
-│       ├── components/    Sidebar, ArticleCard, MonitorSearch
+│       ├── components/    Sidebar, ArticleCard, MonitorSearch, RemovedList
 │       ├── feeds.ts       desktop-only feed fetching and parsing
 │       ├── following.ts   related-story matching
+│       ├── removed.ts     stories removed for today
 │       └── search.ts      Monitor search
 ├── server/            Express API
 │   └── src/
