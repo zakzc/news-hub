@@ -1,4 +1,4 @@
-import { EXCLUDED_TOPICS, SOURCES, type Source } from "./sources.js";
+import { EXCLUDED_TOPICS, SOURCES, sourceKey, type Source } from "./sources.js";
 import type { Article, Language, NewsResponse } from "./types.js";
 
 export type Media = { $?: { url?: string; width?: string } };
@@ -19,10 +19,12 @@ export interface FeedItem {
 export type FetchSource = (source: Source) => Promise<FeedItem[]>;
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-interface AllNews {
+interface Feed {
+  // Last successful result, so one failing feed keeps its previous stories.
   articles: Article[];
-  failed: Source[];
-  fetchedAt: string;
+  attemptedAt: number | null;
+  failed: boolean;
+  inFlight: Promise<void> | null;
 }
 
 function isHttpUrl(value: unknown): value is string {
@@ -84,63 +86,77 @@ function toArticle(item: FeedItem, source: Source): Article | null {
 }
 
 export function createNewsService(fetchSource: FetchSource) {
-  let cache: { data: AllNews; at: number } | null = null;
-  let inFlight: Promise<AllNews> | null = null;
-  // Last successful result per feed, so one failing feed keeps its previous stories.
-  const lastGood = new Map<string, Article[]>();
+  const feeds = new Map<string, Feed>();
+
+  function feedOf(source: Source): Feed {
+    let feed = feeds.get(source.url);
+    if (!feed) {
+      feed = { articles: [], attemptedAt: null, failed: false, inFlight: null };
+      feeds.set(source.url, feed);
+    }
+    return feed;
+  }
 
   async function fetchArticles(source: Source): Promise<Article[]> {
     const items = await fetchSource(source);
     return items.map((item) => toArticle(item, source)).filter((a): a is Article => a !== null);
   }
 
-  async function fetchAll(): Promise<AllNews> {
-    const results = await Promise.allSettled(SOURCES.map(fetchArticles));
+  async function fetchFeed(source: Source, feed: Feed): Promise<void> {
+    try {
+      feed.articles = await fetchArticles(source);
+      feed.failed = false;
+    } catch (reason) {
+      console.warn(`Feed failed: ${source.name} (${source.category}) ${source.url}:`, reason);
+      feed.failed = true;
+    } finally {
+      feed.attemptedAt = Date.now();
+    }
+  }
 
-    const failed: Source[] = [];
+  /** Fetches the feed if needed; concurrent requests share the fetch already in flight. */
+  async function update(source: Source, forceRefresh: boolean): Promise<void> {
+    const feed = feedOf(source);
+    const fresh = feed.attemptedAt !== null && Date.now() - feed.attemptedAt < CACHE_TTL_MS;
+    if (fresh && !forceRefresh) return;
+    feed.inFlight ??= fetchFeed(source, feed).finally(() => {
+      feed.inFlight = null;
+    });
+    return feed.inFlight;
+  }
+
+  async function getNews(
+    language: Language,
+    forceRefresh: boolean,
+    excluded: ReadonlySet<string> = new Set(),
+  ): Promise<NewsResponse> {
+    const included = SOURCES.filter((s) => !excluded.has(sourceKey(s.language, s.category, s.name)));
+    await Promise.all(included.map((source) => update(source, forceRefresh)));
+
+    const failed = included.filter((source) => feedOf(source).failed);
     const byLink = new Map<string, Article>();
-    results.forEach((result, i) => {
-      const source = SOURCES[i];
-      if (result.status === "rejected") {
-        console.warn(`Feed failed: ${source.name} (${source.category}) ${source.url}:`, result.reason);
-        failed.push(source);
-      } else {
-        lastGood.set(source.url, result.value);
-      }
-      for (const article of lastGood.get(source.url) ?? []) {
+    for (const source of included) {
+      for (const article of feedOf(source).articles) {
         if (!byLink.has(article.link)) byLink.set(article.link, article);
       }
-    });
+    }
 
-    if (byLink.size === 0) throw new Error("All feeds failed");
+    if (byLink.size === 0 && failed.length > 0) {
+      // Leave the failed feeds stale, so the next request retries them.
+      for (const source of failed) feedOf(source).attemptedAt = null;
+      throw new Error("All feeds failed");
+    }
 
     const articles = [...byLink.values()].sort(
       (a, b) => (b.publishedAt ? Date.parse(b.publishedAt) : 0) - (a.publishedAt ? Date.parse(a.publishedAt) : 0),
     );
+    const attempts = included.flatMap((source) => feedOf(source).attemptedAt ?? []);
 
-    return { articles, failed, fetchedAt: new Date().toISOString() };
-  }
-
-  async function getAllNews(forceRefresh: boolean): Promise<AllNews> {
-    if (!forceRefresh && cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.data;
-    inFlight ??= fetchAll()
-      .then((data) => {
-        cache = { data, at: Date.now() };
-        return data;
-      })
-      .finally(() => {
-        inFlight = null;
-      });
-    return inFlight;
-  }
-
-  async function getNews(language: Language, forceRefresh: boolean): Promise<NewsResponse> {
-    const all = await getAllNews(forceRefresh);
     return {
       categories: [...new Set(SOURCES.filter((s) => s.language === language).map((s) => s.category))],
-      articles: all.articles.filter((a) => a.language === language),
-      fetchedAt: all.fetchedAt,
-      failedSources: all.failed.filter((s) => s.language === language).map((s) => `${s.name} (${s.category})`),
+      articles: articles.filter((a) => a.language === language),
+      fetchedAt: new Date(attempts.length > 0 ? Math.min(...attempts) : Date.now()).toISOString(),
+      failedSources: failed.filter((s) => s.language === language).map((s) => `${s.name} (${s.category})`),
     };
   }
 

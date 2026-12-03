@@ -6,9 +6,10 @@ interface Props {
   featured?: boolean
   followed: boolean
   onToggleFollow: (article: Article) => void
+  onRemove: (article: Article) => void
 }
 
-export function ArticleCard({ article, featured = false, followed, onToggleFollow }: Props) {
+export function ArticleCard({ article, featured = false, followed, onToggleFollow, onRemove }: Props) {
   return (
     <article className={featured ? 'card card-featured' : 'card'} data-testid="article">
       <a className="card-link" href={article.link} target="_blank" rel="noopener noreferrer">
@@ -24,7 +25,15 @@ export function ArticleCard({ article, featured = false, followed, onToggleFollo
         </div>
       </a>
       <button
-        className="follow-btn"
+        className="card-btn remove-btn"
+        aria-label="Remove for today"
+        title="Remove for today"
+        onClick={() => onRemove(article)}
+      >
+        −
+      </button>
+      <button
+        className="card-btn follow-btn"
         aria-pressed={followed}
         aria-label={followed ? 'Unfollow this topic' : 'Follow this topic'}
         title={followed ? 'Unfollow this topic' : 'Follow this topic'}

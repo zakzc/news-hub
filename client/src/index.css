@@ -100,10 +100,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   border-top: 1px solid var(--border);
 }
 
-.follow-btn {
+.card-btn {
   position: absolute;
   top: 12px;
-  right: 12px;
   display: grid;
   place-items: center;
   width: 34px;
@@ -117,7 +116,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
 }
 
-.follow-btn:hover { border-color: var(--accent); color: var(--accent); }
+.card-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+.follow-btn { right: 12px; }
+.remove-btn { right: 54px; }
 
 .follow-btn[aria-pressed='true'] {
   background: var(--accent);
@@ -224,6 +226,77 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .notice-error { color: var(--danger); }
 
+.removed-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.removed-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.removed-item a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.removed-item .btn { flex-shrink: 0; }
+
+.removed-source {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.source-list h2 {
+  margin: 24px 0 4px;
+  font-size: 16px;
+}
+
+.source-list ul {
+  max-width: 480px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.source-off span { color: var(--muted); }
+
+.source-toggle {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.source-toggle:hover { border-color: var(--accent); }
+
+.source-toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -261,8 +334,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .card-body { padding: 16px; }
 
-/* Keep the meta line clear of the follow button on cards without an image. */
-.card-link > .card-body:first-child .card-meta { padding-right: 40px; }
+/* Keep the meta line clear of the card buttons on cards without an image. */
+.card-link > .card-body:first-child .card-meta { padding-right: 82px; }
 
 .card-meta {
   display: flex;

@@ -7,6 +7,11 @@ export interface Source {
   url: string;
 }
 
+// Identifies what a reader can turn off: one outlet within one topic, covering all its feeds there.
+export function sourceKey(language: Language, category: string, name: string): string {
+  return `${language}/${category}/${name}`;
+}
+
 // Curated free RSS/Atom feeds. Categories appear in the sidebar in the order they first appear here.
 // Duplicate links keep the first source listed, so put category-specific feeds before general ones.
 export const SOURCES: Source[] = [

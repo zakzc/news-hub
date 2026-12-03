@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchNews, type Article, type Language, type NewsResponse } from './api'
-import { ALL, FOLLOWING, MONITOR, countByCategory, filterByCategory } from './news'
+import { ALL, FOLLOWING, MONITOR, REMOVED, SOURCES_VIEW, countByCategory, emptyMessage, filterByCategory } from './news'
 import { followingArticles } from './following'
 import { searchArticles } from './search'
+import { allSourcesOff, failuresToReport, isSourceOff, sourceGroups } from './disabledSources'
+import { loadRemoved, saveRemoved, toRemoved, todaysRemovals, type RemovedArticle } from './removed'
 import { Sidebar } from './components/Sidebar'
 import { ArticleCard } from './components/ArticleCard'
 import { MonitorSearch } from './components/MonitorSearch'
+import { RemovedList } from './components/RemovedList'
+import { SourceList } from './components/SourceList'
 
 type Theme = 'light' | 'dark'
 
@@ -21,6 +25,8 @@ export default function App() {
   const [category, setCategory] = useState(ALL)
   const [language, setLanguage] = useState<Language>('en')
   const [followed, setFollowed] = useState<Article[]>([])
+  const [removed, setRemoved] = useState(loadRemoved)
+  const [disabled, setDisabled] = useState<ReadonlySet<string>>(() => new Set())
   const [monitorQuery, setMonitorQuery] = useState<string | null>(null)
   const latestRequest = useRef(0)
   const [theme, setTheme] = useState<Theme>(() =>
@@ -31,12 +37,12 @@ export default function App() {
     new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }),
   )
 
-  async function load(lang: Language, refresh: boolean) {
+  async function load(lang: Language, refresh: boolean, excluded = disabled) {
     const request = ++latestRequest.current
     setLoading(true)
     setError(null)
     try {
-      const data = await fetchNews(lang, refresh)
+      const data = await fetchNews(lang, refresh, excluded)
       if (request === latestRequest.current) setNews(data)
     } catch (err) {
       if (request === latestRequest.current) setError(err instanceof Error ? err.message : 'Failed to load news')
@@ -53,6 +59,30 @@ export default function App() {
     setFollowed((current) =>
       current.some((a) => a.id === article.id) ? current.filter((a) => a.id !== article.id) : [...current, article],
     )
+  }
+
+  // Saving only today's entries prunes the expired ones.
+  function updateRemoved(entries: RemovedArticle[]) {
+    const current = todaysRemovals(entries)
+    setRemoved(current)
+    saveRemoved(current)
+  }
+
+  function removeArticle(article: Article) {
+    updateRemoved([...removed, toRemoved(article)])
+    setFollowed((current) => current.filter((a) => a.id !== article.id))
+  }
+
+  function restoreArticle(id: string) {
+    updateRemoved(removed.filter((r) => r.id !== id))
+  }
+
+  function toggleSource(key: string) {
+    const next = new Set(disabled)
+    if (!next.delete(key)) next.add(key)
+    setDisabled(next)
+    // `next` is passed on because the state isn't updated yet.
+    void load(language, false, next)
   }
 
   function selectLanguage(lang: Language) {
@@ -88,29 +118,41 @@ export default function App() {
   }
 
   const allArticles = news?.articles ?? []
+  // Derived on each render, so removals expire at the first update after midnight.
+  const removedToday = todaysRemovals(removed)
+  const removedIds = new Set(removedToday.map((r) => r.id))
+  const isVisible = (article: Article) => !removedIds.has(article.id) && !isSourceOff(article, disabled)
+  const removedInLanguage = removedToday.filter((r) => r.language === language).reverse()
+  const visibleArticles = allArticles.filter(isVisible)
   // Followed stories are kept per language, so switching back restores them.
+  // Removed stories are filtered from the result so they don't shift the similarity scores of the rest.
   const following = followingArticles(
-    followed.filter((a) => a.language === language),
+    followed
+      .filter((a) => a.language === language)
+      // A followed story whose source is off may now come from another source.
+      .map((a) => (isSourceOff(a, disabled) ? (allArticles.find((loaded) => loaded.id === a.id) ?? a) : a)),
     allArticles,
-  )
+  ).filter(isVisible)
   const followedIds = new Set(followed.map((a) => a.id))
-  const monitorResults = monitorQuery ? searchArticles(monitorQuery, allArticles) : []
+  const monitorResults = monitorQuery ? searchArticles(monitorQuery, visibleArticles) : []
   const articles =
     category === FOLLOWING
       ? following
       : category === MONITOR
         ? monitorResults
-        : filterByCategory(allArticles, category)
+        : filterByCategory(visibleArticles, category)
   const featured = articles.find((a) => a.image) ?? null
   const rest = articles.filter((a) => a !== featured)
+  const failedSources = failuresToReport(news?.failedSources ?? [], language, disabled)
 
   return (
     <div className="layout">
       <Sidebar
         categories={news?.categories ?? []}
-        counts={countByCategory(allArticles)}
+        counts={countByCategory(visibleArticles)}
         followingCount={following.length}
         monitorCount={monitorQuery ? monitorResults.length : null}
+        removedCount={removedInLanguage.length}
         selected={category}
         onSelect={setCategory}
       />
@@ -142,9 +184,7 @@ export default function App() {
         </header>
 
         {error && <p className="notice notice-error" role="alert">Couldn't load news: {error}</p>}
-        {news && news.failedSources.length > 0 && (
-          <p className="notice">Some sources are unavailable: {news.failedSources.join(', ')}</p>
-        )}
+        {failedSources.length > 0 && <p className="notice">Some sources are unavailable: {failedSources.join(', ')}</p>}
         {category === MONITOR && (
           <>
             <MonitorSearch initialQuery={monitorQuery ?? ''} onSubmit={setMonitorQuery} />
@@ -157,13 +197,15 @@ export default function App() {
           </>
         )}
 
-        {!loading && !error && articles.length === 0 && (category !== MONITOR || monitorQuery) && (
+        {category === REMOVED && <RemovedList entries={removedInLanguage} onRestore={restoreArticle} />}
+
+        {category === SOURCES_VIEW && (
+          <SourceList groups={sourceGroups(language)} disabled={disabled} onToggle={toggleSource} />
+        )}
+
+        {!loading && !error && articles.length === 0 && category !== REMOVED && category !== SOURCES_VIEW && (category !== MONITOR || monitorQuery) && (
           <p className="notice">
-            {category === FOLLOWING
-              ? 'Nothing followed yet. Click + on a story to follow its topic.'
-              : category === MONITOR
-                ? 'No news matches this search yet. Refresh later to check again.'
-                : 'No articles in this category.'}
+            {emptyMessage(category, allSourcesOff(language, disabled, category === ALL ? undefined : category))}
           </p>
         )}
 
@@ -173,6 +215,7 @@ export default function App() {
             featured
             followed={followedIds.has(featured.id)}
             onToggleFollow={toggleFollow}
+            onRemove={removeArticle}
           />
         )}
         <div className="grid">
@@ -182,6 +225,7 @@ export default function App() {
               article={article}
               followed={followedIds.has(article.id)}
               onToggleFollow={toggleFollow}
+              onRemove={removeArticle}
             />
           ))}
         </div>

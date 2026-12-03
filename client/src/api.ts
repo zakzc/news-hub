@@ -9,13 +9,18 @@ function isNewsResponse(value: unknown): value is NewsResponse {
   return Array.isArray(v.articles) && Array.isArray(v.categories) && Array.isArray(v.failedSources)
 }
 
-export async function fetchNews(language: Language, refresh = false): Promise<NewsResponse> {
+export async function fetchNews(
+  language: Language,
+  refresh = false,
+  excluded: ReadonlySet<string> = new Set(),
+): Promise<NewsResponse> {
   if (isTauri()) {
     const { getNews } = await import('./feeds.ts')
-    return getNews(language, refresh)
+    return getNews(language, refresh, excluded)
   }
   const params = new URLSearchParams({ lang: language })
   if (refresh) params.set('refresh', '1')
+  for (const key of excluded) params.append('exclude', key)
   const res = await fetch(`/api/news?${params}`)
   if (!res.ok) throw new Error(`Server responded ${res.status}`)
   const data: unknown = await res.json()

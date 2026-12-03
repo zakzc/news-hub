@@ -3,6 +3,15 @@ import type { Article } from './api'
 export const ALL = 'All'
 export const FOLLOWING = 'Following'
 export const MONITOR = 'Monitor'
+export const REMOVED = 'Removed'
+export const SOURCES_VIEW = 'Sources'
+
+export function emptyMessage(view: string, allSourcesOff: boolean): string {
+  if (view === FOLLOWING) return 'Nothing followed yet. Click + on a story to follow its topic.'
+  if (view === MONITOR) return 'No news matches this search yet. Refresh later to check again.'
+  if (allSourcesOff) return 'All sources here are turned off. Turn them on in Sources.'
+  return 'No articles in this category.'
+}
 
 export function filterByCategory(articles: Article[], category: string): Article[] {
   return category === ALL ? articles : articles.filter((a) => a.category === category)

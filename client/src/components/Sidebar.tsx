@@ -1,4 +1,4 @@
-import { ALL, FOLLOWING, MONITOR } from '../news'
+import { ALL, FOLLOWING, MONITOR, REMOVED, SOURCES_VIEW } from '../news'
 import newsIcon from '../assets/newsIcon.png'
 
 interface Props {
@@ -6,11 +6,12 @@ interface Props {
   counts: Record<string, number>
   followingCount: number
   monitorCount: number | null
+  removedCount: number
   selected: string
   onSelect: (category: string) => void
 }
 
-export function Sidebar({ categories, counts, followingCount, monitorCount, selected, onSelect }: Props) {
+export function Sidebar({ categories, counts, followingCount, monitorCount, removedCount, selected, onSelect }: Props) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -48,6 +49,21 @@ export function Sidebar({ categories, counts, followingCount, monitorCount, sele
         >
           <span>{MONITOR}</span>
           {monitorCount !== null && <span className="nav-count">{monitorCount}</span>}
+        </button>
+        <button
+          className="nav-item"
+          aria-current={selected === REMOVED ? 'page' : undefined}
+          onClick={() => onSelect(REMOVED)}
+        >
+          <span>{REMOVED}</span>
+          <span className="nav-count">{removedCount}</span>
+        </button>
+        <button
+          className="nav-item"
+          aria-current={selected === SOURCES_VIEW ? 'page' : undefined}
+          onClick={() => onSelect(SOURCES_VIEW)}
+        >
+          <span>{SOURCES_VIEW}</span>
         </button>
       </nav>
     </aside>
